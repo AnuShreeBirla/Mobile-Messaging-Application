@@ -44,3 +44,19 @@ export async function getLastOpenedChat() {
     return null;
   }
 }
+
+const DRAFT_PREFIX = '@loopin_draft_';
+
+export async function saveMessageDraft(chatId, text) {
+  const key = `${DRAFT_PREFIX}${chatId}`;
+  if (text) await AsyncStorage.setItem(key, text);
+  else await AsyncStorage.removeItem(key);
+}
+
+export async function getMessageDraft(chatId) {
+  return (await AsyncStorage.getItem(`${DRAFT_PREFIX}${chatId}`)) || '';
+}
+
+export async function clearMessageDraft(chatId) {
+  await AsyncStorage.removeItem(`${DRAFT_PREFIX}${chatId}`);
+}

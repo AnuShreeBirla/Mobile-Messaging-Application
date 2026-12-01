@@ -1,14 +1,19 @@
 import React from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-export default function MessageBubble({ message, isMine }) {
+export default function MessageBubble({ message, isMine, onRetry }) {
   return (
     <View style={[styles.row, isMine && styles.mineRow]}>
       <View style={[styles.bubble, isMine ? styles.mine : styles.theirs]}>
         <Text style={[styles.text, isMine && styles.mineText]}>{message.text}</Text>
         <Text style={[styles.meta, isMine && styles.mineText]}>
-          {new Date(message.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+          {message.status === 'sending' ? 'Sending…' : new Date(message.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
         </Text>
+        {message.status === 'failed' ? (
+          <Pressable onPress={() => onRetry?.(message)}>
+            <Text style={styles.retry}>Failed to send · Tap to retry</Text>
+          </Pressable>
+        ) : null}
       </View>
     </View>
   );
@@ -23,4 +28,5 @@ const styles = StyleSheet.create({
   text: { color: '#111827', fontSize: 16 },
   mineText: { color: '#FFFFFF' },
   meta: { marginTop: 4, fontSize: 10, color: '#6B7280', alignSelf: 'flex-end' },
+  retry: { marginTop: 5, color: '#FCA5A5', fontSize: 11, fontWeight: '700' },
 });
