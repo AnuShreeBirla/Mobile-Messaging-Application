@@ -33,3 +33,21 @@ export async function fetchChats(userId) {
   const query = userId ? `?userId=${encodeURIComponent(userId)}` : '';
   return request(`/api/chats${query}`);
 }
+
+export function markChatAsRead(chatId, userId) {
+  return request(`/api/chats/${encodeURIComponent(chatId)}/read`, {
+    method: 'POST',
+    body: JSON.stringify({ userId }),
+  });
+}
+
+export function fetchMessages(chatId) {
+  return request(`/api/messages/${encodeURIComponent(chatId)}`);
+}
+
+export function sendMessageRest(payload) {
+  return request('/api/messages', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}
