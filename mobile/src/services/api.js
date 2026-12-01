@@ -4,8 +4,12 @@ function normalizeUrl(url) {
   return typeof url === 'string' ? url.trim().replace(/\/+$/, '').replace(/\/api$/i, '') : '';
 }
 
+export function getDefaultServerUrl() {
+  return normalizeUrl(process.env.EXPO_PUBLIC_API_URL || 'http://localhost:3001');
+}
+
 export function getServerUrl() {
-  return normalizeUrl(customServerUrl || process.env.EXPO_PUBLIC_API_URL || 'http://localhost:3001');
+  return normalizeUrl(customServerUrl || getDefaultServerUrl());
 }
 
 export function setCustomServerUrl(url) {

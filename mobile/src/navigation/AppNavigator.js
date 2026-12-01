@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { AppState, Text, View } from 'react-native';
+import { AppState } from 'react-native';
 import * as Notifications from 'expo-notifications';
 import { NavigationContainer, createNavigationContainerRef } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
@@ -7,17 +7,16 @@ import LoadingIndicator from '../components/LoadingIndicator';
 import ChatListScreen from '../screens/ChatListScreen';
 import ChatRoomScreen from '../screens/ChatRoomScreen';
 import LoginScreen from '../screens/LoginScreen';
+import SettingsScreen from '../screens/SettingsScreen';
+import { setCustomServerUrl } from '../services/api';
 import { requestNotificationPermissions, scheduleMessageNotification, setupNotificationChannel } from '../services/notifications';
 import { connectSocket, disconnectSocket } from '../services/socket';
-import { clearUserSession, getUserSession } from '../storage/storage';
+import { clearUserSession, getNotificationPreference, getServerUrlOverride, getUserSession } from '../storage/storage';
 import colors from '../styles/colors';
 
 const Stack = createNativeStackNavigator();
 const navigationRef = createNavigationContainerRef();
 
-function SettingsPlaceholder() {
-  return <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}><Text>Settings will be available here.</Text></View>;
-}
 
 export default function AppNavigator() {
   const [user, setUser] = useState(null);
@@ -25,13 +24,18 @@ export default function AppNavigator() {
   const [socketStatus, setSocketStatus] = useState('disconnected');
   const [socketVersion, setSocketVersion] = useState(0);
   const [foregroundRefreshTick, setForegroundRefreshTick] = useState(0);
+  const [notificationsEnabled, setNotificationsEnabled] = useState(true);
   const activeChatId = useRef(null);
   const appState = useRef(AppState.currentState);
   const pendingNotification = useRef(null);
 
   useEffect(() => {
-    Promise.all([getUserSession(), setupNotificationChannel()])
-      .then(([savedUser]) => setUser(savedUser))
+    Promise.all([getUserSession(), getServerUrlOverride(), getNotificationPreference(), setupNotificationChannel()])
+      .then(([savedUser, savedUrl, notificationPreference]) => {
+        if (savedUrl) setCustomServerUrl(savedUrl);
+        setNotificationsEnabled(notificationPreference);
+        setUser(savedUser);
+      })
       .catch(() => {})
       .finally(() => setCheckingSession(false));
   }, []);
@@ -52,7 +56,7 @@ export default function AppNavigator() {
     const onConnect = () => setSocketStatus('connected');
     const onDisconnect = () => setSocketStatus('disconnected');
     const onUpdate = async (payload) => {
-      if (payload?.userId !== user.id || !payload.message || payload.message.senderId === user.id) return;
+      if (!notificationsEnabled || payload?.userId !== user.id || !payload.message || payload.message.senderId === user.id) return;
       const message = payload.message;
       if (activeChatId.current === message.chatId && appState.current === 'active') return;
       await scheduleMessageNotification({ chatId: message.chatId, senderName: message.senderName || payload.chat?.participantName, text: message.text });
@@ -67,7 +71,7 @@ export default function AppNavigator() {
       socket?.off('disconnect', onDisconnect);
       socket?.off('chat_updated', onUpdate);
     };
-  }, [user, socketVersion]);
+  }, [user, socketVersion, notificationsEnabled]);
 
   useEffect(() => {
     const subscription = AppState.addEventListener('change', (nextState) => {
@@ -90,6 +94,12 @@ export default function AppNavigator() {
     }
   }, [user, checkingSession]);
 
+  async function logout() {
+    disconnectSocket();
+    await clearUserSession();
+    setUser(null);
+  }
+
   if (checkingSession) return <LoadingIndicator message="Opening LoopIn…" fullScreen />;
 
   return (
@@ -108,7 +118,9 @@ export default function AppNavigator() {
           <Stack.Screen name="ChatRoom" options={({ route }) => ({ title: route.params?.userName || 'Chat Room' })}>
             {(props) => <ChatRoomScreen {...props} currentUser={user} socketVersion={socketVersion} foregroundRefreshTick={foregroundRefreshTick} onActiveChatChange={(id) => { activeChatId.current = id; }} />}
           </Stack.Screen>
-          <Stack.Screen name="Settings" component={SettingsPlaceholder} />
+          <Stack.Screen name="Settings" options={{ title: 'Settings' }}>
+            {(props) => <SettingsScreen {...props} currentUser={user} notificationsEnabled={notificationsEnabled} onToggleNotifications={setNotificationsEnabled} onServerUrlChanged={() => setSocketVersion((version) => version + 1)} onLogout={logout} />}
+          </Stack.Screen>
         </> : <Stack.Screen name="Login" options={{ headerShown: false }}>
           {(props) => <LoginScreen {...props} onLoginSuccess={setUser} />}
         </Stack.Screen>}
