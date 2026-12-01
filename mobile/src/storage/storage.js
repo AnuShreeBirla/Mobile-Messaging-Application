@@ -29,3 +29,18 @@ export async function saveServerUrlOverride(url) {
 export async function getServerUrlOverride() {
   return (await AsyncStorage.getItem(SERVER_KEY)) || '';
 }
+
+const LAST_CHAT_KEY = '@loopin_last_chat';
+
+export async function saveLastOpenedChat(chat) {
+  await AsyncStorage.setItem(LAST_CHAT_KEY, JSON.stringify(chat));
+}
+
+export async function getLastOpenedChat() {
+  try {
+    const chat = JSON.parse(await AsyncStorage.getItem(LAST_CHAT_KEY));
+    return chat?.chatId ? chat : null;
+  } catch {
+    return null;
+  }
+}

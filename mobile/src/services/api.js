@@ -28,3 +28,8 @@ export function loginUser(email, password) {
     body: JSON.stringify({ email, password }),
   });
 }
+
+export async function fetchChats(userId) {
+  const query = userId ? `?userId=${encodeURIComponent(userId)}` : '';
+  return request(`/api/chats${query}`);
+}
