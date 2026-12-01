@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, FlatList, KeyboardAvoidingView, Linking, Platform, StyleSheet, Text } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import MessageBubble from '../components/MessageBubble';
@@ -7,9 +7,10 @@ import { fetchMessages, markChatAsRead, sendMessageRest, uploadImageAttachment }
 import { connectSocket, joinChatRoom, leaveChatRoom } from '../services/socket';
 import { clearMessageDraft, getMessageDraft, saveMessageDraft } from '../storage/storage';
 
-export default function ChatRoomScreen({ route, currentUser, onActiveChatChange }) {
+export default function ChatRoomScreen({ route, currentUser, onActiveChatChange, foregroundRefreshTick }) {
   const { chatId } = route.params;
   const [messages, setMessages] = useState([]);
+  const listRef = useRef(null);
   const [text, setText] = useState('');
   const [selectedImage, setSelectedImage] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -49,6 +50,18 @@ export default function ChatRoomScreen({ route, currentUser, onActiveChatChange 
       onActiveChatChange?.(null);
     };
   }, [chatId, currentUser.id, upsertMessage]);
+
+  useEffect(() => {
+    if (!foregroundRefreshTick) return;
+    fetchMessages(chatId).then((result) => {
+      const remote = result.messages || [];
+      setMessages((current) => {
+        const known = new Set(remote.flatMap((message) => [message.id, message.clientId].filter(Boolean)));
+        const pending = current.filter((message) => message.status !== 'sent' && !known.has(message.id) && !known.has(message.clientId));
+        return [...remote, ...pending];
+      });
+    }).catch(() => {});
+  }, [foregroundRefreshTick, chatId]);
 
   async function deliver(message) {
     upsertMessage({ ...message, status: 'sending' });
@@ -131,9 +144,11 @@ export default function ChatRoomScreen({ route, currentUser, onActiveChatChange 
       <FlatList
         style={styles.list}
         contentContainerStyle={styles.messages}
+        ref={listRef}
         data={messages}
         keyExtractor={(item) => item.id}
         renderItem={({ item }) => <MessageBubble message={item} isOwnMessage={item.senderId === currentUser.id} onRetry={deliver} />}
+        onContentSizeChange={() => listRef.current?.scrollToEnd({ animated: true })}
       />
       <MessageInput
         text={text}

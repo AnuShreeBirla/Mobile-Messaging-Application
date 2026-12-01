@@ -30,11 +30,13 @@ export default function AppNavigator() {
   const pendingNotification = useRef(null);
 
   useEffect(() => {
-    Promise.all([getUserSession(), getServerUrlOverride(), getNotificationPreference(), setupNotificationChannel()])
-      .then(([savedUser, savedUrl, notificationPreference]) => {
+    Promise.all([getUserSession(), getServerUrlOverride(), getNotificationPreference(), setupNotificationChannel(), Notifications.getLastNotificationResponseAsync()])
+      .then(([savedUser, savedUrl, notificationPreference, , lastResponse]) => {
         if (savedUrl) setCustomServerUrl(savedUrl);
         setNotificationsEnabled(notificationPreference);
         setUser(savedUser);
+        const data = lastResponse?.notification?.request?.content?.data;
+        if (data?.chatId) pendingNotification.current = data;
       })
       .catch(() => {})
       .finally(() => setCheckingSession(false));

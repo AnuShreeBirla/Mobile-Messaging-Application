@@ -1,4 +1,4 @@
-import { AppState, Platform } from 'react-native';
+import { Platform } from 'react-native';
 import * as Notifications from 'expo-notifications';
 
 Notifications.setNotificationHandler({
@@ -28,7 +28,6 @@ export async function requestNotificationPermissions() {
 }
 
 export async function scheduleMessageNotification({ chatId, senderName, text }) {
-  if (AppState.currentState === 'active') return;
   const preview = text?.trim() || 'Sent a photo';
   await Notifications.scheduleNotificationAsync({
     content: {
