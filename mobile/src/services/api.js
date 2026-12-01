@@ -1,0 +1,30 @@
+let customServerUrl = '';
+
+function normalizeUrl(url) {
+  return typeof url === 'string' ? url.trim().replace(/\/+$/, '').replace(/\/api$/i, '') : '';
+}
+
+export function getServerUrl() {
+  return normalizeUrl(customServerUrl || process.env.EXPO_PUBLIC_API_URL || 'http://localhost:3001');
+}
+
+export function setCustomServerUrl(url) {
+  customServerUrl = normalizeUrl(url);
+}
+
+async function request(endpoint, options = {}) {
+  const response = await fetch(`${getServerUrl()}${endpoint}`, {
+    ...options,
+    headers: { 'Content-Type': 'application/json', ...options.headers },
+  });
+  const data = await response.json();
+  if (!response.ok) throw new Error(data.message || `Request failed (${response.status})`);
+  return data;
+}
+
+export function loginUser(email, password) {
+  return request('/api/login', {
+    method: 'POST',
+    body: JSON.stringify({ email, password }),
+  });
+}
