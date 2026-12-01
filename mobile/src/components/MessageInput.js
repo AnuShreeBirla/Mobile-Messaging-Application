@@ -1,26 +1,185 @@
 import React from 'react';
-import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Image, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import colors from '../styles/colors';
 
-export default function MessageInput({ value, onChangeText, onSend, disabled }) {
+// Bottom message composer with optional gallery image preview, text box, and Send button.
+export default function MessageInput({
+  text,
+  onChangeText,
+  onSend,
+  onPickImage,
+  selectedImage,
+  onClearImage,
+  isSending,
+}) {
+  const canSend = (text.trim().length > 0 || Boolean(selectedImage)) && !isSending;
+
   return (
-    <View style={styles.row}>
-      <TextInput
-        style={styles.input}
-        value={value}
-        onChangeText={onChangeText}
-        placeholder="Write a message..."
-        multiline
-      />
-      <Pressable style={styles.button} onPress={onSend} disabled={disabled}>
-        <Text style={styles.buttonText}>Send</Text>
-      </Pressable>
+    <View style={styles.wrapper}>
+      {selectedImage ? (
+        <View style={styles.previewCard}>
+          <Image
+            source={{ uri: selectedImage.uri }}
+            style={styles.previewImage}
+            resizeMode="cover"
+          />
+          <View style={styles.previewDetails}>
+            <Text style={styles.previewTitle}>Image ready to send</Text>
+            <Text style={styles.previewSubtitle}>
+              Add an optional caption or tap Send
+            </Text>
+          </View>
+          <Pressable
+            onPress={onClearImage}
+            style={({ pressed }) => [
+              styles.cancelImageButton,
+              pressed && styles.buttonPressed,
+            ]}
+          >
+            <Text style={styles.cancelImageText}>Cancel</Text>
+          </Pressable>
+        </View>
+      ) : null}
+
+      <View style={styles.inputRow}>
+        <Pressable
+          onPress={onPickImage}
+          style={({ pressed }) => [
+            styles.attachButton,
+            pressed && styles.buttonPressed,
+          ]}
+        >
+          <Text style={styles.attachButtonText}>Photo</Text>
+        </Pressable>
+
+        <TextInput
+          style={styles.textInput}
+          value={text}
+          onChangeText={onChangeText}
+          placeholder="Type a message..."
+          placeholderTextColor={colors.textMuted}
+          multiline
+          maxLength={1000}
+        />
+
+        <Pressable
+          onPress={onSend}
+          disabled={!canSend}
+          style={({ pressed }) => [
+            styles.sendButton,
+            !canSend && styles.sendButtonDisabled,
+            pressed && canSend && styles.buttonPressed,
+          ]}
+        >
+          <Text style={styles.sendButtonText}>
+            {isSending ? '...' : 'Send'}
+          </Text>
+        </Pressable>
+      </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  row: { flexDirection: 'row', alignItems: 'flex-end', padding: 10, gap: 8, backgroundColor: '#FFFFFF' },
-  input: { flex: 1, maxHeight: 110, minHeight: 44, borderWidth: 1, borderColor: '#D1D5DB', borderRadius: 22, paddingHorizontal: 16, paddingVertical: 10, color: '#111827' },
-  button: { backgroundColor: '#4F46E5', paddingHorizontal: 17, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
-  buttonText: { color: '#FFFFFF', fontWeight: '700' },
+  wrapper: {
+    backgroundColor: colors.surface,
+    borderTopWidth: 1,
+    borderTopColor: colors.border,
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+  },
+  previewCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: colors.primaryLight,
+    borderRadius: 12,
+    padding: 8,
+    marginBottom: 8,
+    borderWidth: 1,
+    borderColor: '#C7D2FE',
+  },
+  previewImage: {
+    width: 56,
+    height: 56,
+    borderRadius: 8,
+    backgroundColor: colors.surfaceMuted,
+  },
+  previewDetails: {
+    flex: 1,
+    marginHorizontal: 10,
+  },
+  previewTitle: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: colors.primaryDark,
+  },
+  previewSubtitle: {
+    fontSize: 12,
+    color: colors.textSecondary,
+    marginTop: 2,
+  },
+  cancelImageButton: {
+    backgroundColor: colors.errorBg,
+    borderRadius: 8,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderWidth: 1,
+    borderColor: '#FCA5A5',
+  },
+  cancelImageText: {
+    color: colors.error,
+    fontSize: 12,
+    fontWeight: '700',
+  },
+  inputRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-end',
+  },
+  attachButton: {
+    backgroundColor: colors.primaryLight,
+    borderRadius: 20,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    marginRight: 8,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  attachButtonText: {
+    color: colors.primary,
+    fontSize: 13,
+    fontWeight: '700',
+  },
+  textInput: {
+    flex: 1,
+    minHeight: 40,
+    maxHeight: 110,
+    backgroundColor: colors.surfaceMuted,
+    borderRadius: 20,
+    paddingHorizontal: 14,
+    paddingVertical: 9,
+    fontSize: 15,
+    color: colors.textPrimary,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  sendButton: {
+    backgroundColor: colors.primary,
+    borderRadius: 20,
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    marginLeft: 8,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  sendButtonDisabled: {
+    backgroundColor: '#CBD5E1',
+  },
+  sendButtonText: {
+    color: colors.textOnPrimary,
+    fontSize: 14,
+    fontWeight: '700',
+  },
+  buttonPressed: {
+    opacity: 0.78,
+  },
 });

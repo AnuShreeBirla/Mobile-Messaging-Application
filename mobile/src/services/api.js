@@ -51,3 +51,16 @@ export function sendMessageRest(payload) {
     body: JSON.stringify(payload),
   });
 }
+
+export function resolveImageUrl(imagePath) {
+  if (!imagePath) return null;
+  if (/^(https?:|file:)/i.test(imagePath)) return imagePath;
+  return `${getServerUrl()}${imagePath}`;
+}
+
+export function uploadImageAttachment(base64, mimeType) {
+  return request('/api/upload', {
+    method: 'POST',
+    body: JSON.stringify({ base64, mimeType }),
+  });
+}

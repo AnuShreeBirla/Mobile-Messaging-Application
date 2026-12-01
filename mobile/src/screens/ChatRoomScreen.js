@@ -1,8 +1,9 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, FlatList, KeyboardAvoidingView, Platform, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Alert, FlatList, KeyboardAvoidingView, Linking, Platform, StyleSheet, Text } from 'react-native';
+import * as ImagePicker from 'expo-image-picker';
 import MessageBubble from '../components/MessageBubble';
 import MessageInput from '../components/MessageInput';
-import { fetchMessages, markChatAsRead, sendMessageRest } from '../services/api';
+import { fetchMessages, markChatAsRead, sendMessageRest, uploadImageAttachment } from '../services/api';
 import { connectSocket, joinChatRoom, leaveChatRoom } from '../services/socket';
 import { clearMessageDraft, getMessageDraft, saveMessageDraft } from '../storage/storage';
 
@@ -10,7 +11,9 @@ export default function ChatRoomScreen({ route, currentUser, onActiveChatChange 
   const { chatId } = route.params;
   const [messages, setMessages] = useState([]);
   const [text, setText] = useState('');
+  const [selectedImage, setSelectedImage] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [sending, setSending] = useState(false);
   const [error, setError] = useState('');
 
   const upsertMessage = useCallback((message) => {
@@ -47,26 +50,42 @@ export default function ChatRoomScreen({ route, currentUser, onActiveChatChange 
     };
   }, [chatId, currentUser.id, upsertMessage]);
 
-  async function sendMessage(message) {
+  async function deliver(message) {
     upsertMessage({ ...message, status: 'sending' });
+    setSending(true);
     try {
-      const result = await sendMessageRest(message);
-      upsertMessage(result.message);
+      let imagePath = message.imagePath || null;
+      if (!imagePath && message.localBase64) {
+        const uploaded = await uploadImageAttachment(message.localBase64, message.localMimeType);
+        imagePath = uploaded.imagePath;
+      }
+      const payload = {
+        chatId,
+        senderId: currentUser.id,
+        text: message.text,
+        imagePath,
+        timestamp: message.timestamp,
+        clientId: message.clientId,
+      };
+      const result = await sendMessageRest(payload);
+      upsertMessage({ ...result.message, localImageUri: message.localImageUri });
       await clearMessageDraft(chatId);
-      return true;
+      setError('');
     } catch (reason) {
       upsertMessage({ ...message, status: 'failed' });
-      setError(reason.message || 'Message could not be sent.');
-      return false;
+      setError(reason.message || 'Message could not be sent. Tap the message to retry.');
+    } finally {
+      setSending(false);
     }
   }
 
   async function send() {
     const messageText = text.trim();
-    if (!messageText) return;
+    if (!messageText && !selectedImage) return;
     setText('');
+    saveMessageDraft(chatId, '');
     const clientId = `${Date.now()}-${Math.random().toString(36).slice(2)}`;
-    await sendMessage({
+    const message = {
       id: clientId,
       clientId,
       chatId,
@@ -74,17 +93,35 @@ export default function ChatRoomScreen({ route, currentUser, onActiveChatChange 
       senderName: currentUser.name,
       text: messageText,
       timestamp: new Date().toISOString(),
-    });
+      localImageUri: selectedImage?.uri || null,
+      localBase64: selectedImage?.base64 || null,
+      localMimeType: selectedImage?.mimeType || null,
+    };
+    setSelectedImage(null);
+    await deliver(message);
   }
 
-  function handleTextChange(value) {
-    setText(value);
-    saveMessageDraft(chatId, value);
-  }
-
-  function retry(message) {
-    setError('');
-    sendMessage(message);
+  async function pickPhoto() {
+    try {
+      let permission = await ImagePicker.getMediaLibraryPermissionsAsync();
+      if (!permission.granted) permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
+      if (!permission.granted) {
+        if (!permission.canAskAgain) {
+          Alert.alert('Photo access needed', 'Allow photo access in Settings to share images.', [
+            { text: 'Cancel', style: 'cancel' },
+            { text: 'Open Settings', onPress: () => Linking.openSettings() },
+          ]);
+        } else Alert.alert('Photo access needed', 'Allow photo access to choose a picture.');
+        return;
+      }
+      const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], allowsEditing: true, quality: 0.6, base64: true });
+      if (!result.canceled && result.assets?.[0]) {
+        const asset = result.assets[0];
+        setSelectedImage({ uri: asset.uri, base64: asset.base64, mimeType: asset.mimeType || 'image/jpeg' });
+      }
+    } catch {
+      Alert.alert('Unable to open photos', 'Please try again.');
+    }
   }
 
   return (
@@ -96,9 +133,17 @@ export default function ChatRoomScreen({ route, currentUser, onActiveChatChange 
         contentContainerStyle={styles.messages}
         data={messages}
         keyExtractor={(item) => item.id}
-        renderItem={({ item }) => <MessageBubble message={item} isMine={item.senderId === currentUser.id} onRetry={retry} />}
+        renderItem={({ item }) => <MessageBubble message={item} isOwnMessage={item.senderId === currentUser.id} onRetry={deliver} />}
       />
-      <MessageInput value={text} onChangeText={handleTextChange} onSend={send} disabled={!text.trim()} />
+      <MessageInput
+        text={text}
+        onChangeText={(value) => { setText(value); saveMessageDraft(chatId, value); }}
+        onSend={send}
+        onPickImage={pickPhoto}
+        selectedImage={selectedImage}
+        onClearImage={() => setSelectedImage(null)}
+        isSending={sending}
+      />
     </KeyboardAvoidingView>
   );
 }
